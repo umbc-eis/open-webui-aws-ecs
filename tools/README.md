@@ -12,6 +12,7 @@ Tools run inside the Open WebUI backend container. Any pip dependency a tool nee
 | `powerpoint.py` | `create_powerpoint(title, slides)` | `.pptx` | python-pptx (upstream) |
 | `spreadsheet.py` | `create_spreadsheet(sheets, filename)` | `.xlsx` | openpyxl (upstream) |
 | `pdf_document.py` | `create_pdf(title, sections)` | `.pdf` | reportlab (overlay) |
+| `litellm_budget.py` | `get_my_budget()` | Markdown budget summary | aiohttp (upstream) |
 | `_template.py` | — | — | template only; do not install |
 
 "overlay" = added by `docker/requirements-extras.txt`. "upstream" = ships in the base Open WebUI image.
@@ -37,6 +38,18 @@ Tools are stored in the Open WebUI database. There is no automated import in thi
 6. The tool now appears in the registry. Per-user enable: in any chat, click the tools icon and toggle the tool on. Per-model enable: in **Workspace → Models**, edit the model and attach the tool.
 
 To update a tool, edit the saved entry in the UI and paste the new file content. Bump the `version:` line in the docstring so the version surfaces in the list.
+
+### `litellm_budget.py` setup
+
+This tool shows the signed-in user's LiteLLM spend against their per-person budget. It looks the user up as a LiteLLM *customer* by the email Open WebUI forwards (`X-OpenWebUI-User-Email`), using `GET /customer/info`. The email comes from `__user__`, so users can only see their own budget.
+
+`/customer/info` is an admin-viewer route, so the tool needs a LiteLLM key that can call it. Every Open WebUI admin can read tool valves, so don't paste a full admin key. Instead:
+
+1. In LiteLLM, create a user (for example `openwebui-budget-tool`) with role `proxy_admin_viewer`.
+2. Create a key owned by that user with **Allowed Routes** set to `/customer/info` only.
+3. After installing the tool, open its **Valves** and set `litellm_api_key` to that key. `litellm_proxy_url` defaults to the production gateway.
+
+Users who haven't been linked to a budget see a message asking them to contact an admin; fix them with `provision_user.py` or `scripts/backfill-customers.py`.
 
 ## Adding a new tool
 

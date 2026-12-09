@@ -29,7 +29,11 @@ locals {
     { name = "ENABLE_API_KEY", value = tostring(var.enable_api_key) },
     { name = "ENABLE_DIRECT_CONNECTIONS", value = tostring(var.enable_direct_connections) },
     { name = "ENABLE_OLLAMA_API", value = "False" }, # Disabled - not using Ollama
-    { name = "VECTOR_DB", value = "pgvector" }       # Use PostgreSQL for vector storage instead of ChromaDB
+    # Send X-OpenWebUI-User-Email on backend (admin connection) requests. LiteLLM maps
+    # it to a customer (general_settings.user_header_mappings) for per-person budgets.
+    # Leave FORWARD_USER_INFO_HEADER_JWT_SECRET unset: it swaps these headers for a JWT.
+    { name = "ENABLE_FORWARD_USER_INFO_HEADERS", value = "True" },
+    { name = "VECTOR_DB", value = "pgvector" } # Use PostgreSQL for vector storage instead of ChromaDB
   ]
 
   # OAuth environment variables (only if OAuth is enabled)

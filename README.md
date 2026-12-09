@@ -60,10 +60,11 @@ The ALB security group allows HTTPS from anywhere on the internet. Access is gat
 │   ├── Dockerfile                        # FROM ${BASE_IMAGE}, layer in extras
 │   └── requirements-extras.txt           # Pinned pip deps (reportlab)
 ├── scripts/
+│   ├── backfill-customers.py             # Link all Open WebUI users to the LiteLLM $20/mo budget
 │   ├── build-and-push.sh                 # Build + push the custom image to ECR
 │   ├── config.sh                         # Share terraform.tfvars via the state bucket
 │   └── reembed-files.py                  # One-shot pgvector backfill helper
-├── provision_user.py                     # Create a user in LiteLLM + Open WebUI (run with --help)
+├── provision_user.py                     # Create an Open WebUI user + LiteLLM customer budget (--help)
 └── tools/                                # Open WebUI tool source files (see tools/README.md)
 ```
 
