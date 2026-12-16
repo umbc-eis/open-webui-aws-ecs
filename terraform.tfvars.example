@@ -21,8 +21,8 @@ open_webui_health_check_grace_period = 600
 # First apply: point at the upstream image so the stack (including the ECR
 # repo) comes up. After the initial apply, run scripts/build-and-push.sh
 # and update this URL to the ECR-hosted custom image.
-#   e.g. "123456789012.dkr.ecr.us-east-1.amazonaws.com/openwebui-umbc:v0.13.3-extras1"
-open_webui_image_url = "ghcr.io/open-webui/open-webui:v0.13.3"
+#   e.g. "123456789012.dkr.ecr.us-east-1.amazonaws.com/openwebui-umbc:v0.14.0-extras1"
+open_webui_image_url = "ghcr.io/open-webui/open-webui:v0.14.0"
 
 open_webui_domain              = "openwebui.example.com"
 open_webui_domain_route53_zone = "ZXXXXXXXXXXXXX"
@@ -54,8 +54,7 @@ disable_local_auth            = false # disable username/password login
 force_oauth_login             = false # force all users to use OAuth/SSO
 
 # API and connection configuration
-enable_api_key            = false  # programmatic + admin API access
-enable_direct_connections = true   # allow users to add their own LLM connections
+enable_api_key = false # programmatic + admin API access
 
 # WAF (primary public-internet gate; the ALB SG itself is open on 443)
 enable_waf             = true
