@@ -34,7 +34,7 @@ The ALB security group allows HTTPS from anywhere on the internet. Access is gat
 - **AWS account** with VPC, ECS, RDS, EFS, Lambda, ALB, Route53, ACM, ECR, Secrets Manager, WAF, IAM permissions.
 - **Existing VPC** with public subnets (for the ALB) and private subnets (for ECS and Aurora).
 - **Route53 hosted zone** + **ACM certificate** covering the domain you'll point at the ALB.
-- **Terraform** ≥ 1.0, **AWS CLI**, **Docker** (with `buildx`) for image builds.
+- **OpenTofu** ≥ 1.10 (the S3 backend uses `use_lockfile`, added in 1.10; the lock file pins providers from `registry.opentofu.org`), **AWS CLI**, **Docker** (with `buildx`) for image builds.
 - Optional: **AWS Cognito User Pool** if you want SSO.
 
 ## Repository layout
@@ -79,7 +79,7 @@ These hold environment-specific values or state, so they are never committed. Cr
 | `bootstrap/terraform.tfvars` | Bucket name for the bootstrap | Copy `bootstrap/terraform.tfvars.example` | No; trivial to recreate |
 | `bootstrap/terraform.tfstate` | State for the state bucket itself | Created by the bootstrap apply | **Copy it to the bucket** (below) |
 | `scripts/reembed-state.json` | Progress of `reembed-files.py` | Created by the script | Not needed |
-| `.terraform/`, `*.zip`, `.venv/` | Provider cache, Lambda package, Python venv | Recreated by `terraform init` / `apply` | Not needed |
+| `.terraform/`, `*.zip`, `.venv/` | Provider cache, Lambda package, Python venv | Recreated by `tofu init` / `apply` | Not needed |
 
 The bootstrap state can't live in the bucket it creates, so it stays on the machine that ran the bootstrap. Keep a copy in the bucket so it isn't lost with a laptop:
 
@@ -99,8 +99,8 @@ The main project's state lives in S3. Create the bucket once per AWS account:
 cd bootstrap
 cp terraform.tfvars.example terraform.tfvars
 # Edit terraform.tfvars: set a globally-unique bucket name
-terraform init
-terraform apply
+tofu init
+tofu apply
 cd ..
 ```
 
@@ -146,9 +146,9 @@ Use the plain tag, not the `-slim` variant upstream began publishing in v0.11.4.
 ### 4. Initial apply
 
 ```bash
-terraform init -backend-config=backend.hcl
-terraform plan
-terraform apply
+tofu init -backend-config=backend.hcl
+tofu plan
+tofu apply
 ```
 
 This takes ~10–15 minutes and creates everything including the `openwebui-umbc` ECR repository. After it completes:
@@ -181,7 +181,7 @@ open_webui_image_url = "123456789012.dkr.ecr.us-east-1.amazonaws.com/openwebui-u
 Apply:
 
 ```bash
-terraform apply
+tofu apply
 ```
 
 ECS rolls onto the new image. The document-generation tools (Word, PowerPoint, Spreadsheet, PDF) now have their dependencies.
@@ -194,7 +194,7 @@ Tools are stored in the Open WebUI database, not Terraform. Paste each `tools/*.
 
 ```bash
 aws secretsmanager get-secret-value \
-  --secret-id $(terraform output -raw admin_credentials_secret_arn) \
+  --secret-id $(tofu output -raw admin_credentials_secret_arn) \
   --query SecretString --output text | jq
 ```
 
@@ -208,7 +208,7 @@ Log in at your configured domain with the email and password from the secret.
 OPENWEBUI_UPSTREAM=vX.Y.Z ./scripts/build-and-push.sh
 ```
 
-The `OPENWEBUI_UPSTREAM` env var is required once `terraform.tfvars` is already pointing at ECR (the script can't infer the upstream tag from an ECR URL). Then update `open_webui_image_url` in `terraform.tfvars` to the new tag and `terraform apply`.
+The `OPENWEBUI_UPSTREAM` env var is required once `terraform.tfvars` is already pointing at ECR (the script can't infer the upstream tag from an ECR URL). Then update `open_webui_image_url` in `terraform.tfvars` to the new tag and `tofu apply`.
 
 Publish the new tag so other operators don't plan against the old one:
 
@@ -229,7 +229,7 @@ gh api repos/open-webui/open-webui/compare/<deployed-tag>...<target-tag> \
   -q '.files[] | select(.filename | test("migrations/versions")) | "\(.status)\t\(.filename)"'
 ```
 
-Any `added` line means upstream has changed the schema and a plain `terraform apply` will break the service. (`modified` lines on existing revisions are harmless — Alembic tracks revision ids, so an already-applied revision is never re-run.) This deployment runs several tasks behind an ALB with `deployment_minimum_healthy_percent = 100` and `deployment_maximum_percent = 200`, so an apply is a rolling replacement: new tasks migrate the shared Aurora schema while the old tasks are still serving traffic against it. Upstream states that rolling updates are unsupported for schema-changing releases and will cause application failures.
+Any `added` line means upstream has changed the schema and a plain `tofu apply` will break the service. (`modified` lines on existing revisions are harmless — Alembic tracks revision ids, so an already-applied revision is never re-run.) This deployment runs several tasks behind an ALB with `deployment_minimum_healthy_percent = 100` and `deployment_maximum_percent = 200`, so an apply is a rolling replacement: new tasks migrate the shared Aurora schema while the old tasks are still serving traffic against it. Upstream states that rolling updates are unsupported for schema-changing releases and will cause application failures.
 
 The `deployment_circuit_breaker` block compounds this — if a new task fails its health check after migrating, ECS rolls the task definition back to the previous image pointed at the already-migrated schema, with no corresponding database rollback.
 
@@ -265,7 +265,7 @@ aws rds create-db-cluster-snapshot \
 #    here. Setting the image now is safe because the desired count is 0, and it
 #    registers the new task definition up front so step 3 launches immediately.
 #    Set open_webui_image_url to the new tag AND open_webui_task_count = 0
-terraform apply
+tofu apply
 
 # 2b. Skip the ALB drain. Scaling to 0 leaves the old tasks draining against the
 #     target group's deregistration_delay (300s by default, and Open WebUI's
@@ -281,7 +281,7 @@ aws ecs list-tasks --cluster <prefix>-ecs --service-name <prefix>-svc \
 #    run_migrations() at import, and concurrent "alembic upgrade head" over the
 #    same revisions is a race — do not scale straight to full capacity.
 #    Set open_webui_task_count = 1
-terraform apply
+tofu apply
 
 # 4. Confirm the migrations ran and the task is healthy before going further.
 #    Expect one "Running upgrade <from> -> <to>" line per revision the diff
@@ -292,7 +292,7 @@ aws logs tail /ecs/<prefix> --follow
 curl -s https://<your-domain>/api/version
 
 # 5. Restore capacity to the value from before step 2.
-terraform apply
+tofu apply
 
 # 6. Publish the new image tag for other operators.
 ./scripts/config.sh push
@@ -344,14 +344,14 @@ steps.
    ./scripts/build-and-push.sh --tag-suffix extras2
    ```
 3. Update `open_webui_image_url` in `terraform.tfvars` to the new `-extras2` tag.
-4. `terraform apply`.
+4. `tofu apply`.
 
 ### Re-embedding files after the pgvector cutover (one-shot)
 
 Files uploaded under the previous ChromaDB-backed vector store don't appear in pgvector after the switch. To backfill:
 
 ```bash
-export OPENWEBUI_BASE_URL="$(terraform output -raw open_webui_url)"
+export OPENWEBUI_BASE_URL="$(tofu output -raw open_webui_url)"
 export OPENWEBUI_ADMIN_TOKEN="$(get-admin-api-key)"
 python3 scripts/reembed-files.py            # process pending/failed files
 python3 scripts/reembed-files.py --status   # check progress
@@ -377,12 +377,12 @@ Container Insights is set to `enhanced` — per-task and per-container metrics a
 
 ### Scaling
 
-Update `open_webui_task_count`, `open_webui_task_cpu`, or `open_webui_task_mem` in `terraform.tfvars` and `terraform apply`. Aurora scales automatically between `min_capacity` and `max_capacity` ACU (currently 0.5 → 4.0).
+Update `open_webui_task_count`, `open_webui_task_cpu`, or `open_webui_task_mem` in `terraform.tfvars` and `tofu apply`. Aurora scales automatically between `min_capacity` and `max_capacity` ACU (currently 0.5 → 4.0).
 
 ### Destroying
 
 ```bash
-terraform destroy
+tofu destroy
 ```
 
 **Warning:** wipes the Aurora cluster (final snapshot is taken — see `final_snapshot_identifier` in `rds-related.tf`), the EFS file system, and the Terraform-managed Secrets Manager entries (the database password and admin credentials, subject to the 7-day recovery window).

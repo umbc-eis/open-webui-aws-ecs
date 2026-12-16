@@ -8,13 +8,13 @@ The main backend (`../backend.tf`) uses **S3-native locking** (`use_lockfile = t
 
 - **Collaboration** — multiple operators share one source of truth.
 - **Locking** — S3-native conditional writes prevent concurrent applies from corrupting state.
-- **Versioning** — every write keeps a previous version for 90 days (S3 lifecycle); recovery is a `terraform state pull` away.
+- **Versioning** — every write keeps a previous version for 90 days (S3 lifecycle); recovery is a `tofu state pull` away.
 - **Encryption** — AES-256 at rest, public access blocked.
 
 ## Prerequisites
 
 - AWS CLI configured with permissions to create S3 buckets (and DynamoDB tables, until that resource is removed).
-- Terraform ≥ 1.0.
+- OpenTofu ≥ 1.10.
 
 ## Setup
 
@@ -37,9 +37,9 @@ S3 bucket names are globally unique across all AWS accounts. Include org name + 
 ### 2. Apply
 
 ```bash
-terraform init
-terraform plan
-terraform apply
+tofu init
+tofu plan
+tofu apply
 ```
 
 ### 3. Note the output
@@ -71,13 +71,13 @@ cp backend.hcl.example backend.hcl
 ### 5. Initialize the main project
 
 ```bash
-terraform init -backend-config=backend.hcl
+tofu init -backend-config=backend.hcl
 ```
 
 If you have existing local state to migrate up:
 
 ```bash
-terraform init -backend-config=backend.hcl -migrate-state
+tofu init -backend-config=backend.hcl -migrate-state
 ```
 
 Terraform asks `Do you want to copy existing state to the new backend?` — answer `yes`.
@@ -85,9 +85,9 @@ Terraform asks `Do you want to copy existing state to the new backend?` — answ
 ## State management
 
 ```bash
-terraform state list                 # list resources
-terraform state show <addr>          # show one
-terraform state pull > state.json    # dump
+tofu state list                 # list resources
+tofu state show <addr>          # show one
+tofu state pull > state.json    # dump
 terraform force-unlock <lock-id>     # break a stuck lock (use carefully)
 ```
 
@@ -114,7 +114,7 @@ With S3-native locking, locks live as `.tflock` objects alongside the state obje
 **Migration failed** — local `terraform.tfstate` is still on disk. You can manually upload it:
 ```bash
 aws s3 cp terraform.tfstate s3://your-bucket/open-webui-fargate/terraform.tfstate
-terraform init -reconfigure -backend-config=backend.hcl
+tofu init -reconfigure -backend-config=backend.hcl
 ```
 
 ## Tearing it down
@@ -123,7 +123,7 @@ Don't, unless you've migrated state elsewhere first. If you really mean it:
 
 ```bash
 cd bootstrap
-terraform destroy
+tofu destroy
 ```
 
 This will fail if the bucket contains objects (versioning keeps them around). Empty it manually first or add `force_destroy = true` to the bucket resource temporarily.

@@ -68,7 +68,7 @@ OUTPUT_TAG="${UPSTREAM_TAG}-${TAG_SUFFIX}"
 
 if ! aws ecr describe-repositories --repository-names "$REPO_NAME" >/dev/null 2>&1; then
     echo "ERROR: ECR repo '$REPO_NAME' does not exist in account ${AWS_ACCOUNT_ID}/${AWS_REGION}." >&2
-    echo "       Run 'terraform apply' first to create it." >&2
+    echo "       Run 'tofu apply' first to create it." >&2
     exit 1
 fi
 
@@ -105,4 +105,4 @@ echo "Pushed: ${ECR_URI}:${OUTPUT_TAG}"
 echo
 echo "Next step: update terraform.tfvars:"
 echo "  open_webui_image_url = \"${ECR_URI}:${OUTPUT_TAG}\""
-echo "Then run: terraform apply"
+echo "Then run: tofu apply"

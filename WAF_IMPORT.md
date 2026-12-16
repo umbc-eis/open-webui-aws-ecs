@@ -15,7 +15,7 @@ The Terraform configuration has been created to match your existing setup exactl
 
 ## Prerequisites
 
-- Terraform initialized in your project
+- OpenTofu initialized in your project (`tofu init`)
 - AWS CLI configured with appropriate permissions
 - Your existing WAF is named "OpenWebUI-WAF" with ID: `6122ca7b-2310-4197-8015-f3deafb8a766`
 
@@ -34,12 +34,12 @@ waf_enable_logging     = false
 waf_log_retention_days = 7
 ```
 
-### Step 2: Initialize Terraform
+### Step 2: Initialize OpenTofu
 
-Run terraform init to ensure the new WAF resources are recognized:
+Run tofu init to ensure the new WAF resources are recognized:
 
 ```bash
-terraform init
+tofu init
 ```
 
 ### Step 3: Import the WAF Web ACL
@@ -47,7 +47,7 @@ terraform init
 Import your existing WAF Web ACL into Terraform state:
 
 ```bash
-terraform import 'module.open_webui_service.aws_wafv2_web_acl.openwebui[0]' \
+tofu import 'module.open_webui_service.aws_wafv2_web_acl.openwebui[0]' \
   '6122ca7b-2310-4197-8015-f3deafb8a766/OpenWebUI-WAF/REGIONAL'
 ```
 
@@ -77,7 +77,7 @@ aws wafv2 list-web-acls --scope REGIONAL --region us-east-1 \
 Then import the association, substituting that Web ACL ARN and the ALB ARN from above:
 
 ```bash
-terraform import 'module.open_webui_service.aws_wafv2_web_acl_association.openwebui_alb[0]' \
+tofu import 'module.open_webui_service.aws_wafv2_web_acl_association.openwebui_alb[0]' \
   '<WEB-ACL-ARN>,<ALB-ARN>'
 ```
 
@@ -88,7 +88,7 @@ terraform import 'module.open_webui_service.aws_wafv2_web_acl_association.openwe
 Run a plan to verify the import was successful:
 
 ```bash
-terraform plan
+tofu plan
 ```
 
 Expected output:
@@ -101,7 +101,7 @@ Expected output:
 If Terraform wants to create the WAF-ALB association or logging resources:
 
 ```bash
-terraform apply
+tofu apply
 ```
 
 Review the plan carefully and type `yes` to apply.
@@ -114,10 +114,10 @@ After import, verify everything is working:
 
 ```bash
 # List WAF resources in state
-terraform state list | grep waf
+tofu state list | grep waf
 
 # Show WAF details
-terraform state show 'module.open_webui_service.aws_wafv2_web_acl.openwebui[0]'
+tofu state show 'module.open_webui_service.aws_wafv2_web_acl.openwebui[0]'
 ```
 
 ### 2. Verify in AWS Console
@@ -182,7 +182,7 @@ aws wafv2 get-web-acl --scope REGIONAL --region us-east-1 \
 
 ### Import Succeeds but Plan Shows Changes
 
-**Problem**: `terraform plan` shows modifications to the WAF
+**Problem**: `tofu plan` shows modifications to the WAF
 
 **Possible causes**:
 1. **Name mismatch**: Terraform wants to use `openwebui-waf` instead of `OpenWebUI-WAF`
@@ -191,7 +191,7 @@ aws wafv2 get-web-acl --scope REGIONAL --region us-east-1 \
 
 **Solution**: Review the plan carefully. If changes are only cosmetic (tags, description), apply them:
 ```bash
-terraform apply
+tofu apply
 ```
 
 ### Association Already Exists Error
@@ -206,7 +206,7 @@ terraform apply
 
 **Solution**: Get it from Terraform outputs:
 ```bash
-terraform output -json | jq -r '.alb.value.arn'
+tofu output -json | jq -r '.alb.value.arn'
 ```
 
 Or from AWS CLI:
@@ -224,7 +224,7 @@ After successful import:
    ```hcl
    waf_enable_logging = true
    ```
-   Then run `terraform apply`
+   Then run `tofu apply`
 
 2. **Monitor WAF Activity**:
    - AWS Console: **WAF & Shield** → **OpenWebUI-WAF** → **Overview**

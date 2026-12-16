@@ -62,7 +62,7 @@ Users who haven't been linked to a budget see a message asking them to contact a
    - Pin them in `docker/requirements-extras.txt` (only add libs *not already* in the upstream Open WebUI image — check upstream `backend/requirements.txt` first).
    - Rebuild and push the image: `./scripts/build-and-push.sh --tag-suffix extrasN` (bump `N`).
    - Update `terraform.tfvars` `open_webui_image_url` to the new tag.
-   - `terraform apply` — ECS rolls onto the new image.
+   - `tofu apply` — ECS rolls onto the new image.
 7. Install via the UI as above.
 
 ## Pattern notes

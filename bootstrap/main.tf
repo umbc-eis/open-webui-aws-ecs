@@ -5,8 +5,8 @@
 #
 # Usage:
 #   1. cd bootstrap
-#   2. terraform init
-#   3. terraform apply
+#   2. tofu init
+#   3. tofu apply
 #   4. Note the bucket_name and dynamodb_table outputs
 #   5. Use those values in ../backend.tf
 
