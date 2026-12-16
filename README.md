@@ -272,10 +272,21 @@ terraform apply
 #     socket.io connections stop it finishing early). That is pure dead time —
 #     the tasks are already out of service. Stop them directly; the desired
 #     count is already 0, so ECS will not replace them.
-aws ecs list-tasks --cluster <prefix>-ecs --service-name <prefix>-svc \
-  --query 'taskArns' --output text | tr '\t' '\n' | while read -r t; do
-    aws ecs stop-task --cluster <prefix>-ecs --task "$t" --reason "upgrade window"
-  done
+#
+#     list-tasks defaults to --desired-status RUNNING, and a draining task's
+#     desired status is already STOPPED, so the default listing comes back
+#     EMPTY while old containers are still alive and runningCount reads 0.
+#     List both statuses, and do not start step 3 until the wait returns. On
+#     the v0.13.3 -> v0.14.0 upgrade the old tasks outlived the drain by six
+#     minutes and ran v0.13.3 code against the schema as it migrated.
+tasks=$(for s in RUNNING STOPPED; do
+  aws ecs list-tasks --cluster <prefix>-ecs --service-name <prefix>-svc \
+    --desired-status "$s" --query 'taskArns' --output text
+done | tr '\t' '\n' | grep -v '^None$' | sort -u)
+for t in $tasks; do
+  aws ecs stop-task --cluster <prefix>-ecs --task "$t" --reason "upgrade window" >/dev/null
+done
+[ -n "$tasks" ] && aws ecs wait tasks-stopped --cluster <prefix>-ecs --tasks $tasks
 
 # 3. Bring up exactly one task so migrations run alone. Every task calls
 #    run_migrations() at import, and concurrent "alembic upgrade head" over the
