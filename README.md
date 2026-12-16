@@ -132,7 +132,7 @@ Edit `terraform.tfvars` with your VPC IDs, domain, certificate ARN, admin email,
 For the **first** apply, leave `open_webui_image_url` pointing at the upstream image:
 
 ```hcl
-open_webui_image_url = "ghcr.io/open-webui/open-webui:v0.13.3"
+open_webui_image_url = "ghcr.io/open-webui/open-webui:v0.14.0"
 ```
 
 **Pin the first apply to v0.11.1, not v0.11.2**, even though v0.11.2 is what production runs. v0.11.2 cannot create a schema — see the circular-import note under [If a release requires database migrations](#if-a-release-requires-database-migrations). Bring the stack up on v0.11.1 so the tables get created, then upgrade.
@@ -175,7 +175,7 @@ The final line prints the new image URL.
 Update `terraform.tfvars`:
 
 ```hcl
-open_webui_image_url = "123456789012.dkr.ecr.us-east-1.amazonaws.com/openwebui-umbc:v0.13.3-extras1"
+open_webui_image_url = "123456789012.dkr.ecr.us-east-1.amazonaws.com/openwebui-umbc:v0.14.0-extras1"
 ```
 
 Apply:
@@ -272,10 +272,21 @@ terraform apply
 #     socket.io connections stop it finishing early). That is pure dead time —
 #     the tasks are already out of service. Stop them directly; the desired
 #     count is already 0, so ECS will not replace them.
-aws ecs list-tasks --cluster <prefix>-ecs --service-name <prefix>-svc \
-  --query 'taskArns' --output text | tr '\t' '\n' | while read -r t; do
-    aws ecs stop-task --cluster <prefix>-ecs --task "$t" --reason "upgrade window"
-  done
+#
+#     list-tasks defaults to --desired-status RUNNING, and a draining task's
+#     desired status is already STOPPED, so the default listing comes back
+#     EMPTY while old containers are still alive and runningCount reads 0.
+#     List both statuses, and do not start step 3 until the wait returns. On
+#     the v0.13.3 -> v0.14.0 upgrade the old tasks outlived the drain by six
+#     minutes and ran v0.13.3 code against the schema as it migrated.
+tasks=$(for s in RUNNING STOPPED; do
+  aws ecs list-tasks --cluster <prefix>-ecs --service-name <prefix>-svc \
+    --desired-status "$s" --query 'taskArns' --output text
+done | tr '\t' '\n' | grep -v '^None$' | sort -u)
+for t in $tasks; do
+  aws ecs stop-task --cluster <prefix>-ecs --task "$t" --reason "upgrade window" >/dev/null
+done
+[ -n "$tasks" ] && aws ecs wait tasks-stopped --cluster <prefix>-ecs --tasks $tasks
 
 # 3. Bring up exactly one task so migrations run alone. Every task calls
 #    run_migrations() at import, and concurrent "alembic upgrade head" over the

@@ -27,7 +27,6 @@ locals {
     { name = "SHOW_ADMIN_DETAILS", value = "true" },
     { name = "WEBUI_URL", value = local.webui_url },
     { name = "ENABLE_API_KEY", value = tostring(var.enable_api_key) },
-    { name = "ENABLE_DIRECT_CONNECTIONS", value = tostring(var.enable_direct_connections) },
     { name = "ENABLE_OLLAMA_API", value = "False" }, # Disabled - not using Ollama
     # Send X-OpenWebUI-User-Email on backend (admin connection) requests. LiteLLM maps
     # it to a customer (general_settings.user_header_mappings) for per-person budgets.

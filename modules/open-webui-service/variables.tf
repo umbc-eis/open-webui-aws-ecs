@@ -187,13 +187,6 @@ variable "enable_api_key" {
   default     = false
 }
 
-# Direct Connections - allows users to configure their own LLM connections in UI
-variable "enable_direct_connections" {
-  description = "Allow users to configure their own OpenAI/LLM connections directly in the UI"
-  type        = bool
-  default     = true
-}
-
 # Security - AWS WAF Configuration
 variable "enable_waf" {
   description = "Enable AWS WAF v2 for the Application Load Balancer with managed rule groups"
