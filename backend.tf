@@ -10,11 +10,11 @@
 #    region  = "us-east-1"
 #    encrypt = true
 #
-# 3. Initialize Terraform with the backend config:
-#    terraform init -backend-config=backend.hcl
+# 3. Initialize OpenTofu with the backend config:
+#    tofu init -backend-config=backend.hcl
 #
 # 4. To migrate existing state:
-#    terraform init -migrate-state -backend-config=backend.hcl
+#    tofu init -migrate-state -backend-config=backend.hcl
 #
 # NOTE: Each team member/environment should have their own backend.hcl file
 # The backend.hcl file should NOT be committed to version control
