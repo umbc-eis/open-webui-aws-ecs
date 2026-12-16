@@ -58,6 +58,31 @@ def call(method: str, url: str, token: str, body: dict | None = None) -> object:
         raise RuntimeError(f"{method} {url} -> HTTP {e.code}: {detail}") from None
 
 
+CUSTOMER_PAGE_SIZE = 100  # the most /customer/list accepts
+
+
+def list_customers(litellm: str, token: str) -> dict[str, dict]:
+    """Every LiteLLM customer, keyed by user_id.
+
+    Since LiteLLM v1.108.29, /customer/list returns one page (50 rows by default,
+    at most 100), ordered by user_id. The response is still a bare array with no
+    next-page marker, so keep asking until a page comes back short. A single call
+    would miss everyone after the first page and plan them all as "create".
+
+    Older proxies ignore page/page_size and return everything each time. Stopping
+    when a page adds no new ids keeps that from looping forever.
+    """
+    customers: dict[str, dict] = {}
+    page = 1
+    while True:
+        rows = call("GET", f"{litellm}/customer/list?page={page}&page_size={CUSTOMER_PAGE_SIZE}", token)
+        new = {c["user_id"]: c for c in rows if c["user_id"] not in customers}
+        customers.update(new)
+        if len(rows) < CUSTOMER_PAGE_SIZE or not new:
+            return customers
+        page += 1
+
+
 def main() -> int:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--apply", action="store_true", help="write changes (default: dry run)")
@@ -93,7 +118,8 @@ def main() -> int:
         emails = [e for e in emails if e in wanted]
     print(f"Open WebUI users in scope: {len(emails)} (skipped by role: {dict(skipped_roles) or 'none'})")
 
-    customers = {c["user_id"]: c for c in call("GET", f"{litellm}/customer/list", ll_key)}
+    customers = list_customers(litellm, ll_key)
+    print(f"LiteLLM customers: {len(customers)}")
 
     plan: dict[str, list[str]] = {"create": [], "link": [], "relink": [], "ok": [], "other_budget": []}
     for email in emails:
