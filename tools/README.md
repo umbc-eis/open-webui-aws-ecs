@@ -8,23 +8,23 @@ Tools run inside the Open WebUI backend container. Any pip dependency a tool nee
 
 | File | Method | Output | Library |
 |---|---|---|---|
-| `word_document.py` | `create_word_document(title, sections)` | `.docx` | python-docx (upstream, v0.11.1+) |
-| `powerpoint.py` | `create_powerpoint(title, slides)` | `.pptx` | python-pptx (upstream) |
-| `spreadsheet.py` | `create_spreadsheet(sheets, filename)` | `.xlsx` | openpyxl (upstream) |
+| `word_document.py` | `create_word_document(title, sections)` | `.docx` | python-docx (overlay, v0.14.1+) |
+| `powerpoint.py` | `create_powerpoint(title, slides)` | `.pptx` | python-pptx (overlay, v0.14.1+) |
+| `spreadsheet.py` | `create_spreadsheet(sheets, filename)` | `.xlsx` | openpyxl (overlay, v0.14.1+) |
 | `pdf_document.py` | `create_pdf(title, sections)` | `.pdf` | reportlab (overlay) |
 | `litellm_budget.py` | `get_my_budget()` | Markdown budget summary | aiohttp (upstream) |
 | `_template.py` | — | — | template only; do not install |
 
 "overlay" = added by `docker/requirements-extras.txt`. "upstream" = ships in the base Open WebUI image.
 
-**"upstream" is a loan, not a guarantee.** v0.11.4 removed a batch of packages that were only in the image incidentally (`nltk`, `pymongo`, `fpdf2`, `langchain-community`, the Google Drive client, the Gemini SDK) on the grounds that anything importing them should declare them. The three libraries above are still declared in upstream's `backend/requirements.txt`, so they survived — but that is the thing to re-check on every upgrade, because nothing in this repo pins them:
+**"upstream" is a loan, not a guarantee.** v0.11.4 removed a batch of packages that were only in the image incidentally (`nltk`, `pymongo`, `fpdf2`, `langchain-community`, the Google Drive client, the Gemini SDK). v0.14.1 then dropped `openpyxl`, `python-docx` and `python-pptx` outright (Excel parsing moved to `python-calamine`), which is why those three are now overlay pins. On every upgrade, check what the base image still provides for the remaining "upstream" rows. Check `backend/requirements.lock`, not `requirements.txt`: upstream's Dockerfile installs from the lock with `--no-deps`, so the lock is what actually ships, transitive packages included:
 
 ```sh
-gh api "repos/open-webui/open-webui/contents/backend/requirements.txt?ref=<target-tag>" \
-  -q '.content' | base64 -d | grep -iE '^(openpyxl|python-docx|python-pptx)=='
+gh api "repos/open-webui/open-webui/contents/backend/requirements.lock?ref=<target-tag>" \
+  -H "Accept: application/vnd.github.raw" | grep -iE '^(aiohttp)=='
 ```
 
-Three hits means the tools still have their dependencies. Fewer means move the missing ones into `docker/requirements-extras.txt` before rolling the image, or the tool fails at import with the upgrade already live.
+No hit means move the package into `docker/requirements-extras.txt` before rolling the image, or the tool fails at import with the upgrade already live. For the overlay pins, the risk runs the other way: a pin, or one of its dependencies, can clash with what the newer base already has installed. pip usually reports that as a "dependency resolver does not currently take into account" warning, or by upgrading a shared package such as `lxml`, rather than by failing the build. Read the `pip install` step of the build log for either.
 
 ## Installing a tool
 

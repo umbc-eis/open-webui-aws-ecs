@@ -1,1 +1,6 @@
 reportlab==4.5.1
+# Upstream dropped these three from the base image in v0.14.1. tools/ imports
+# them, so they are pinned here now (last versions upstream shipped).
+openpyxl==3.1.5
+python-docx==1.2.0
+python-pptx==1.0.2
