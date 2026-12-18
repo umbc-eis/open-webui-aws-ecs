@@ -132,7 +132,7 @@ Edit `terraform.tfvars` with your VPC IDs, domain, certificate ARN, admin email,
 For the **first** apply, leave `open_webui_image_url` pointing at the upstream image:
 
 ```hcl
-open_webui_image_url = "ghcr.io/open-webui/open-webui:v0.14.0"
+open_webui_image_url = "ghcr.io/open-webui/open-webui:v0.14.2"
 ```
 
 **Pin the first apply to v0.11.1, not v0.11.2**, even though v0.11.2 is what production runs. v0.11.2 cannot create a schema — see the circular-import note under [If a release requires database migrations](#if-a-release-requires-database-migrations). Bring the stack up on v0.11.1 so the tables get created, then upgrade.
@@ -141,7 +141,7 @@ This lets you bring up the stack before the custom image exists. We'll swap it f
 
 Avoid v0.11.2 for a first apply: it cannot create a schema, so the stack comes up as a working app over missing tables. Fixed in v0.11.3.
 
-Use the plain tag, not the `-slim` variant upstream began publishing in v0.11.4. Slim drops `openpyxl`, `python-docx` and `python-pptx`, which three of the four tools in [tools/](tools/) import from the base image, along with pandoc and the document loaders that back file uploads. Building the extras layer on slim would mean pinning those three in `docker/requirements-extras.txt` as well.
+Use the plain tag, not the `-slim` variant upstream began publishing in v0.11.4. Slim drops pandoc and the document loaders that back file uploads, and returns HTTP 503 for PDF/DOCX uploads without an external extractor. (The document libraries the tools need are pinned in `docker/requirements-extras.txt` since v0.14.1 removed them from both variants.)
 
 ### 4. Initial apply
 
@@ -154,7 +154,7 @@ tofu apply
 This takes ~10–15 minutes and creates everything including the `openwebui-umbc` ECR repository. After it completes:
 
 - The Lambda will create the admin user and store credentials in Secrets Manager.
-- The Aurora cluster is up but the app is running the upstream image — the PDF tool won't work yet because `reportlab` isn't installed.
+- The Aurora cluster is up but the app is running the upstream image — the PDF, Word, PowerPoint and spreadsheet tools won't work yet because `reportlab`, `python-docx`, `python-pptx` and `openpyxl` aren't installed.
 
 ### 5. Build and push the custom image
 
@@ -175,7 +175,7 @@ The final line prints the new image URL.
 Update `terraform.tfvars`:
 
 ```hcl
-open_webui_image_url = "123456789012.dkr.ecr.us-east-1.amazonaws.com/openwebui-umbc:v0.14.0-extras1"
+open_webui_image_url = "123456789012.dkr.ecr.us-east-1.amazonaws.com/openwebui-umbc:v0.14.2-extras1"
 ```
 
 Apply:
@@ -218,7 +218,7 @@ Publish the new tag so other operators don't plan against the old one:
 
 That plain rolling apply is fine for most releases. It is **not** safe for a release that changes the database schema — see below.
 
-Before building, check that the release did not drop a library the tools import from the base image. Upstream treats packages that are in the image only as a side effect of something else's dependency tree as fair game to remove — v0.11.4 removed several deliberately. The check and the fix are in [tools/README.md](tools/README.md#current-tools).
+Before building, check that the release did not drop a library the tools import from the base image. Upstream treats packages that are in the image only as a side effect of something else's dependency tree as fair game to remove — v0.11.4 removed several deliberately, and v0.14.1 dropped the three document libraries outright. The check and the fix are in [tools/README.md](tools/README.md#current-tools).
 
 #### If a release requires database migrations
 
